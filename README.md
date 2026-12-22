@@ -70,7 +70,7 @@ El botón **Guía de uso** inicia un tutorial paso a paso que explica navegació
 
 El botón **Exportar planes concluidos** genera un Excel con todos los planes concluidos visibles para el usuario, independientemente de que la pantalla esté en la vista semanal o histórica. El archivo incluye los datos del local, evaluación, comentario, compromisos, responsables, fechas y los días transcurridos hasta crear y concluir el plan. Si el usuario no tiene planes concluidos dentro de su alcance, la aplicación informa que no existen registros para exportar y no descarga un archivo vacío.
 
-El botón **Exportar todos los planes** genera otro Excel con cada plan guardado dentro del alcance del usuario, sea pendiente, en subsanación o concluido. Los filtros incluyen fecha desde/hasta, mes-año y semana ISO (por ejemplo, `2026-W52`) y pueden combinarse entre sí y con los demás filtros. La semana se valida según el calendario ISO: 2026 termina con las semanas 52 y 53.
+El botón **Exportar todos los planes** genera otro Excel con todas las evaluaciones históricas dentro del alcance del usuario, sin depender de los filtros visibles. Incluye los detalles de los planes pendientes, en subsanación y concluidos; si una evaluación no tiene un plan activo, se exporta igualmente con estado **Sin plan**. Los filtros incluyen fecha desde/hasta, mes-año y semana ISO (por ejemplo, `2026-W52`) y pueden combinarse entre sí y con los demás filtros. La semana se valida según el calendario ISO: 2026 termina con las semanas 52 y 53.
 
 ## Configuración de SQL
 

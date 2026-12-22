@@ -120,7 +120,7 @@ function availableTutorialSteps() {
     {
       selector: "#export-all-plans",
       title: "Exportar todos los planes",
-      description: "Descarga en un Excel todos los planes guardados dentro de tu alcance, incluidos los pendientes, en subsanación y concluidos.",
+      description: "Descarga el detalle de todas las evaluaciones históricas dentro de tu alcance, con la información del plan en cualquier estado. Las evaluaciones sin plan también se incluyen e indican ese estado.",
     },
   ];
   if (state.user?.role === "admin") {

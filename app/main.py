@@ -404,8 +404,8 @@ def plan_export_rows(user: dict, completed_only: bool = False) -> list[dict]:
     rows = []
     for evaluation in load_visible_rows(user, "historical"):
         attention_id = str(evaluation.get("ID") or "").strip()
-        plan = plans.get(attention_id)
-        if not plan or (completed_only and plan["status"] != "concluido"):
+        plan = plans.get(attention_id) or {}
+        if completed_only and plan.get("status") != "concluido":
             continue
         evaluation_day = parse_evaluation_date(evaluation.get("Fecha"))
         created_at = local_datetime(plan.get("created_at"))
@@ -437,7 +437,7 @@ def plan_export_rows(user: dict, completed_only: bool = False) -> list[dict]:
                 "pendiente": "Pendiente",
                 "en_subsanacion": "En subsanación",
                 "concluido": "Concluido",
-            }.get(plan.get("status"), plan.get("status") or ""),
+            }.get(plan.get("status"), "Sin plan"),
             "Compromisos, comentarios y acciones": plan.get("plan_text") or "",
             "Fecha de plazo": parse_evaluation_date(plan.get("due_date")),
             "Creado por": plan.get("created_by") or "",
@@ -464,7 +464,7 @@ def completed_plans_workbook(rows: list[dict], completed_only: bool = True) -> i
     """Construye un Excel legible y filtrable con los planes guardados."""
     workbook = Workbook()
     sheet = workbook.active
-    sheet.title = "Planes concluidos" if completed_only else "Todos los planes"
+    sheet.title = "Planes concluidos" if completed_only else "Detalle completo"
     headers = list(rows[0]) if rows else [
         "ID evaluación", "Código de unidad", "Unidad", "Tipo de local",
         "Supervisor", "Jefe comercial", "Fuente", "Fecha de evaluación",
@@ -476,7 +476,7 @@ def completed_plans_workbook(rows: list[dict], completed_only: bool = True) -> i
     ]
     last_column = get_column_letter(len(headers))
     sheet.merge_cells(f"A1:{last_column}1")
-    export_label = "PLANES DE ACCIÓN CONCLUIDOS" if completed_only else "TODOS LOS PLANES DE ACCIÓN"
+    export_label = "PLANES DE ACCIÓN CONCLUIDOS" if completed_only else "TODAS LAS EVALUACIONES Y PLANES"
     sheet["A1"] = f"EXPERIENCIA ATENCIÓN AL CLIENTE · {export_label}"
     sheet["A1"].font = Font(name="Aptos Display", size=16, bold=True, color="FFFFFF")
     sheet["A1"].fill = PatternFill("solid", fgColor="123B5D")
@@ -684,7 +684,7 @@ def export_all_plans(user=Depends(current_user)):
     """Exporta planes guardados en cualquier estado, dentro del alcance."""
     rows = plan_export_rows(user)
     if not rows:
-        raise HTTPException(status_code=404, detail="No hay planes de acción para exportar.")
+        raise HTTPException(status_code=404, detail="No hay evaluaciones ni planes para exportar.")
     filename = (
         "Planes_Accion_Todos_"
         f"{datetime.now(ZoneInfo('America/Santiago')).strftime('%Y%m%d_%H%M')}.xlsx"
