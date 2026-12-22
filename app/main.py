@@ -398,14 +398,14 @@ def local_datetime(value: object) -> datetime | None:
     return parsed.astimezone(ZoneInfo("America/Santiago"))
 
 
-def completed_plan_rows(user: dict) -> list[dict]:
-    """Reúne todos los planes concluidos visibles para el usuario."""
+def plan_export_rows(user: dict, completed_only: bool = False) -> list[dict]:
+    """Reúne planes guardados visibles para el usuario."""
     plans = get_plans()
     rows = []
     for evaluation in load_visible_rows(user, "historical"):
         attention_id = str(evaluation.get("ID") or "").strip()
         plan = plans.get(attention_id)
-        if not plan or plan["status"] != "concluido":
+        if not plan or (completed_only and plan["status"] != "concluido"):
             continue
         evaluation_day = parse_evaluation_date(evaluation.get("Fecha"))
         created_at = local_datetime(plan.get("created_at"))
@@ -433,7 +433,11 @@ def completed_plan_rows(user: dict) -> list[dict]:
             "Fecha de evaluación": evaluation_day,
             "Clasificación": category(evaluation),
             "Comentario de la evaluación": evaluation.get("Comentario") or "",
-            "Estado": "Concluido",
+            "Estado": {
+                "pendiente": "Pendiente",
+                "en_subsanacion": "En subsanación",
+                "concluido": "Concluido",
+            }.get(plan.get("status"), plan.get("status") or ""),
             "Compromisos, comentarios y acciones": plan.get("plan_text") or "",
             "Fecha de plazo": parse_evaluation_date(plan.get("due_date")),
             "Creado por": plan.get("created_by") or "",
@@ -451,11 +455,16 @@ def completed_plan_rows(user: dict) -> list[dict]:
     )
 
 
-def completed_plans_workbook(rows: list[dict]) -> io.BytesIO:
-    """Construye un Excel legible y filtrable con los planes concluidos."""
+def completed_plan_rows(user: dict) -> list[dict]:
+    """Reúne todos los planes concluidos visibles para el usuario."""
+    return plan_export_rows(user, completed_only=True)
+
+
+def completed_plans_workbook(rows: list[dict], completed_only: bool = True) -> io.BytesIO:
+    """Construye un Excel legible y filtrable con los planes guardados."""
     workbook = Workbook()
     sheet = workbook.active
-    sheet.title = "Planes concluidos"
+    sheet.title = "Planes concluidos" if completed_only else "Todos los planes"
     headers = list(rows[0]) if rows else [
         "ID evaluación", "Código de unidad", "Unidad", "Tipo de local",
         "Supervisor", "Jefe comercial", "Fuente", "Fecha de evaluación",
@@ -467,7 +476,8 @@ def completed_plans_workbook(rows: list[dict]) -> io.BytesIO:
     ]
     last_column = get_column_letter(len(headers))
     sheet.merge_cells(f"A1:{last_column}1")
-    sheet["A1"] = "EXPERIENCIA ATENCIÓN AL CLIENTE · PLANES DE ACCIÓN CONCLUIDOS"
+    export_label = "PLANES DE ACCIÓN CONCLUIDOS" if completed_only else "TODOS LOS PLANES DE ACCIÓN"
+    sheet["A1"] = f"EXPERIENCIA ATENCIÓN AL CLIENTE · {export_label}"
     sheet["A1"].font = Font(name="Aptos Display", size=16, bold=True, color="FFFFFF")
     sheet["A1"].fill = PatternFill("solid", fgColor="123B5D")
     sheet["A1"].alignment = Alignment(horizontal="left", vertical="center")
@@ -536,7 +546,8 @@ def completed_plans_workbook(rows: list[dict]) -> io.BytesIO:
     sheet.freeze_panes = "A5"
     sheet.auto_filter.ref = f"A4:{last_column}{max(header_row + len(rows), header_row)}"
     sheet.sheet_view.showGridLines = False
-    sheet.auto_filter.add_filter_column(headers.index("Estado"), ["Concluido"])
+    if completed_only:
+        sheet.auto_filter.add_filter_column(headers.index("Estado"), ["Concluido"])
     sheet.page_setup.orientation = "landscape"
     sheet.page_setup.fitToWidth = 1
     sheet.sheet_properties.pageSetUpPr.fitToPage = True
@@ -663,6 +674,23 @@ def export_completed_plans(user=Depends(current_user)):
     )
     return StreamingResponse(
         completed_plans_workbook(rows),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.get("/api/exports/all-plans")
+def export_all_plans(user=Depends(current_user)):
+    """Exporta planes guardados en cualquier estado, dentro del alcance."""
+    rows = plan_export_rows(user)
+    if not rows:
+        raise HTTPException(status_code=404, detail="No hay planes de acción para exportar.")
+    filename = (
+        "Planes_Accion_Todos_"
+        f"{datetime.now(ZoneInfo('America/Santiago')).strftime('%Y%m%d_%H%M')}.xlsx"
+    )
+    return StreamingResponse(
+        completed_plans_workbook(rows, completed_only=False),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

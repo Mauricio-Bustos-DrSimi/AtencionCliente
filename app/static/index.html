@@ -66,6 +66,10 @@
               <button id="export-completed-plans" class="button primary" type="button" aria-describedby="export-completed-description" title="Descarga todos los planes concluidos disponibles dentro de tu alcance"><span aria-hidden="true">⇩</span> Exportar planes concluidos</button>
               <p id="export-completed-description">Descarga todos los planes concluidos del histórico que estén dentro de tu alcance.</p>
             </div>
+            <div class="export-action">
+              <button id="export-all-plans" class="button outline" type="button" aria-describedby="export-all-description" title="Descarga los planes guardados en cualquier estado dentro de tu alcance"><span aria-hidden="true">⇩</span> Exportar todos los planes</button>
+              <p id="export-all-description">Incluye planes pendientes, en subsanación y concluidos.</p>
+            </div>
           </div>
         </div>
         <div id="dataset-tabs" class="dataset-tabs" role="tablist" aria-label="Período de evaluaciones">
@@ -108,6 +112,12 @@
               </label>
               <label class="filter-field">Fecha hasta
                 <input id="date-to-filter" type="date" aria-label="Fecha hasta">
+              </label>
+              <label class="filter-field">Mes-Año
+                <input id="month-filter" type="month" aria-label="Filtrar por mes y año">
+              </label>
+              <label class="filter-field">Semana ISO
+                <input id="iso-week-filter" type="week" aria-label="Filtrar por semana ISO" placeholder="2026-W52">
               </label>
               <label class="filter-field search-field">Buscar
                 <input id="search-input" class="search-input" type="search" placeholder="Local, código o comentario">
@@ -232,6 +242,6 @@
   </div>
 
   <div id="toast" class="toast hidden" role="status"></div>
-  <script src="/static/app.js?v=20261021-async-form-fix" defer></script>
+  <script src="/static/app.js?v=20261222-plan-export-date-filters" defer></script>
 </body>
 </html>

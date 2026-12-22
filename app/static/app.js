@@ -117,6 +117,11 @@ function availableTutorialSteps() {
       title: "Exportar planes concluidos",
       description: "Descarga un Excel con todos los planes concluidos que puedes ver, aunque pertenezcan a semanas anteriores. Incluye fechas, responsables y tiempos de gestión.",
     },
+    {
+      selector: "#export-all-plans",
+      title: "Exportar todos los planes",
+      description: "Descarga en un Excel todos los planes guardados dentro de tu alcance, incluidos los pendientes, en subsanación y concluidos.",
+    },
   ];
   if (state.user?.role === "admin") {
     steps.push({
@@ -192,6 +197,36 @@ async function downloadCompletedPlans() {
     link.remove();
     URL.revokeObjectURL(url);
     showToast("Excel de planes concluidos generado correctamente.");
+  } catch (error) {
+    showToast(error.message, true);
+  } finally {
+    button.disabled = false;
+    button.innerHTML = originalLabel;
+  }
+}
+
+async function downloadAllPlans() {
+  const button = $("#export-all-plans");
+  const originalLabel = button.innerHTML;
+  button.disabled = true;
+  button.textContent = "Preparando Excel…";
+  try {
+    const response = await fetch("/api/exports/all-plans", { credentials: "same-origin" });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      if (response.status === 401) showLogin();
+      throw new Error(body.detail || `No fue posible exportar (error ${response.status}).`);
+    }
+    const disposition = response.headers.get("Content-Disposition") || "";
+    const filename = disposition.match(/filename="?([^";]+)"?/i)?.[1] || "Planes_Accion_Todos.xlsx";
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
   } catch (error) {
     showToast(error.message, true);
   } finally {
@@ -371,6 +406,10 @@ function renderEvaluations() {
   const source = activeFilterValue("#source-filter", "todas");
   const fromDate = $("#date-from-filter").value;
   const toDate = $("#date-to-filter").value;
+  const month = $("#month-filter").value;
+  const isoWeek = $("#iso-week-filter").value;
+  const weekRange = isoWeek ? isoWeekDateRange(isoWeek) : null;
+  $("#iso-week-filter").setCustomValidity(isoWeek && !weekRange ? "Ingresa una semana ISO válida, por ejemplo 2026-W52." : "");
   const filtered = state.evaluations.filter((item) => {
     const searchable = [item.CveUnidad, item.Unidad, item.ID, item.Comentario, item.NomSupervisor]
       .join(" ").toLocaleLowerCase("es-CL");
@@ -381,6 +420,8 @@ function renderEvaluations() {
       && (source === "todas" || sourceFor(item) === source)
       && (!fromDate || (date && date >= fromDate))
       && (!toDate || (date && date <= toDate))
+      && (!month || date.startsWith(month))
+      && (!isoWeek || (weekRange && date >= weekRange.start && date <= weekRange.end))
       && (state.activePlanTab === "todos" || item.plan_status === state.activePlanTab);
   });
   $("#evaluation-count").textContent = `${filtered.length} de ${state.evaluations.length} evaluaciones`;
@@ -411,6 +452,26 @@ function renderEvaluations() {
   document.querySelectorAll(".plan-delete-button").forEach((button) => {
     button.addEventListener("click", () => deletePlan(button.dataset.id));
   });
+}
+
+function isoWeekDateRange(value) {
+  const match = /^(\d{4})-W(\d{2})$/.exec(value);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const week = Number(match[2]);
+  if (year < 1 || week < 1 || week > 53) return null;
+  const mondayOfWeekOne = (isoYear) => {
+    const jan4 = new Date(Date.UTC(isoYear, 0, 4));
+    const day = jan4.getUTCDay() || 7;
+    jan4.setUTCDate(jan4.getUTCDate() - day + 1);
+    return jan4;
+  };
+  const start = mondayOfWeekOne(year);
+  start.setUTCDate(start.getUTCDate() + (week - 1) * 7);
+  if (start >= mondayOfWeekOne(year + 1)) return null;
+  const end = new Date(start);
+  end.setUTCDate(end.getUTCDate() + 6);
+  return { start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) };
 }
 
 async function loadDashboard() {
@@ -730,6 +791,7 @@ $("#tutorial-next").addEventListener("click", () => {
   renderTutorialStep();
 });
 $("#export-completed-plans").addEventListener("click", downloadCompletedPlans);
+$("#export-all-plans").addEventListener("click", downloadAllPlans);
 document.addEventListener("keydown", (event) => {
   if ($("#tutorial-overlay").classList.contains("hidden")) return;
   if (event.key === "Escape") closeTutorial();
@@ -771,10 +833,14 @@ document.querySelectorAll(".filter-buttons .filter-button").forEach((button) => 
 }));
 $("#date-from-filter").addEventListener("change", renderEvaluations);
 $("#date-to-filter").addEventListener("change", renderEvaluations);
+$("#month-filter").addEventListener("change", renderEvaluations);
+$("#iso-week-filter").addEventListener("change", renderEvaluations);
 $("#clear-filters").addEventListener("click", () => {
   resetFilterButtons();
   $("#date-from-filter").value = "";
   $("#date-to-filter").value = "";
+  $("#month-filter").value = "";
+  $("#iso-week-filter").value = "";
   state.activePlanTab = "todos";
   $("#search-input").value = "";
   renderEvaluations();
